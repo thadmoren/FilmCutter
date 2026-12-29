@@ -165,7 +165,7 @@
 <div class="wrap film">
   <h1>🎬 Film Cutter</h1>
   <div class="sub">Open a full game — get every play, with the dead time cut out.
-    <span class="ver">v2026.11.1.13</span></div>
+    <span class="ver">v2026.12.29.1</span></div>
   <div class="family">Same family as <a href="../FormationDrawer/">🏈 Formation Drawer</a></div>
 
     <p class="film-note">Turns a full game into one video per play, from 5 s before the snap to 5 s after
@@ -269,7 +269,7 @@ const PLAY_LO = 5, PLAY_HI = 3;    // seconds a bump must last to be a play, acr
 // stale one is re-detected from the samples it already has — no rescan, it is instant —
 // because otherwise the owner's finished games keep the old rule for ever and the only
 // way out is a slider buried in a folded-away panel. See PLAY_LO above for why this exists.
-const DET_VER = 7;
+const DET_VER = 8;
 // How far back to reach for the huddle breaking. PRE alone opens on the teams already set;
 // the owner wants the call and the walk-up: "these clips… don't show huddle breaks". Applied
 // as a second pass once the clips are settled, so it can never glue two plays together.
@@ -288,6 +288,9 @@ const SPLIT = 12;
 // An advert: this few men on the grass, for this many seconds running. See the long note
 // in detect() — one second at zero is a pile of players, five in a row is a commercial.
 const AD_MEN = 2, AD_RUN = 5;
+// ...but where this share of the seconds within BLIND_WIN either side are bare, the head
+// count cannot see the field (dry brown grass in daylight) and none of it is an advert.
+const AD_BLIND = 0.5, BLIND_WIN = 300;
 // Asking a vision model whether a clip is football is the only thing that reaches the junk
 // inside live play — huddles, the walk-up, milling about between downs. Measured on the
 // 3h19m game against all 222 clips judged by eye.
@@ -607,15 +610,34 @@ function detect() {
   // Guarded by the same `MEN_MIN` median as the head count, because on a film that never
   // shows a field full of players — the synthetic test films score zero throughout — this
   // would otherwise swallow the whole thing.
-  const ad = new Array(n).fill(false);
+  const ad = new Array(n).fill(false), blind = new Array(n).fill(false);
   if (men.length) {
     const ms = [...men].filter(v => v != null).sort((a, b) => a - b);
     if ((ms[Math.floor(ms.length * 0.5)] || 0) >= MEN_MIN) {
       const bare = i => (men[i] || 0) <= AD_MEN;
+      // **Unless the count has gone blind.** The head count finds men by finding grass
+      // first, and grass is "green beats red and blue". Pierce vs Gridley kicks off in
+      // daylight on a dry, brown field: from 6 to 27 minutes `men` reads 0 on a full field
+      // of players, every one of those seconds was called an advert, and the whole first
+      // quarter came back with no clips at all. Adverts are a couple of minutes in ten;
+      // when bare seconds are AD_BLIND of the BLIND_WIN either side, that is not a run of
+      // commercials, it is a field this cannot see, and nothing there is called an advert.
+      const cum = [0];
+      for (let i = 0; i < n; i++) cum.push(cum[i] + (bare(i) ? 1 : 0));
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - BLIND_WIN), b = Math.min(n, i + BLIND_WIN + 1);
+        blind[i] = (cum[b] - cum[a]) / (b - a) >= AD_BLIND;
+      }
+      // and it does not come back all at once: as the light went on that film the count
+      // crept 0, 4, 11, 45 over ten minutes, and the half-sighted part was being set aside
+      // as an empty field. So the blind stretch reaches BLIND_WIN further each way.
+      const edge = blind.slice();
+      for (let i = 0, last = -Infinity; i < n; i++) { if (edge[i]) last = i; if (i - last <= BLIND_WIN) blind[i] = true; }
+      for (let i = n - 1, next = Infinity; i >= 0; i--) { if (edge[i]) next = i; if (next - i <= BLIND_WIN) blind[i] = true; }
       for (let i = 0; i < n; ) {
         if (!bare(i)) { i++; continue; }
         let j = i; while (j < n && bare(j)) j++;
-        if (j - i >= AD_RUN) for (let k = i; k < j; k++) ad[k] = true;
+        if (j - i >= AD_RUN) for (let k = i; k < j; k++) if (!blind[k]) ad[k] = true;
         i = j;
       }
     }
@@ -774,10 +796,14 @@ function detect() {
   // A stretch of MEN_RUN in a row with nobody out there is halftime or the end of the
   // game, and that is what gets set aside.
   if (men.length) {
-    const head = out.map(p => men[Math.max(0, Math.round((p.f != null ? p.f : p.s + PRE) / STEP) - 1)] || 0);
-    const mid = [...head].sort((a, b) => a - b)[head.length >> 1] || 0;
+    const at = out.map(p => Math.max(0, Math.round((p.f != null ? p.f : p.s + PRE) / STEP) - 1));
+    const head = at.map(i => men[i] || 0);
+    // the usual count comes from clips the count can see, and a clip it cannot see is
+    // never set aside for being empty — see `blind` above
+    const seen = head.filter((_, k) => !blind[at[k]]).sort((a, b) => a - b);
+    const mid = seen[seen.length >> 1] || 0;
     if (mid >= MEN_MIN) {
-      const bare = head.map(v => v < mid * MEN_FRAC);
+      const bare = head.map((v, k) => !blind[at[k]] && v < mid * MEN_FRAC);
       for (let i = 0; i < bare.length; ) {
         if (!bare[i]) { i++; continue; }
         let j = i; while (j < bare.length && bare[j]) j++;

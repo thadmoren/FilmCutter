@@ -120,6 +120,12 @@ game. One second with nobody visible is just a pile of players after a tackle, s
 five in a row. On a streamed game that's usually around a dozen minutes of adverts found and
 left out.
 
+**Daylight games on dry, brown grass are handled.** The app finds players by first finding
+green grass, so on a brown field it can lose sight of them completely — and it used to take
+that for one long advert and throw the whole stretch away. Now, when it can't see anyone for
+minutes on end, it works out that the problem is its own eyesight rather than the football,
+and leaves that part of the game alone.
+
 About the clips: picking a folder needs Chrome or Edge on a computer; other browsers
 download the clips one by one. Clips are cut without re-encoding, so it takes seconds
 and keeps full quality; a clip may start up to a second or two early (it begins on the

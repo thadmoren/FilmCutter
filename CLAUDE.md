@@ -580,6 +580,41 @@ full of players this would swallow everything, and **the synthetic test films sc
 throughout** — they still return all 10 plays, which is the test that matters. Old film:
 unchanged at 378 clips, so that broadcast's breaks were already covered by replay and black.
 
+**The advert rule needs a sighted head count, and on one film it had none.** `men` finds
+men by finding grass first, and grass is "green beats red and blue". **Pierce vs Gridley**
+kicks off in daylight on a dry, brown field: from 6 to 27 minutes `men` reads **0 on a full
+field of players**. Every one of those seconds looked exactly like an advert, so the whole
+**first quarter came back with no clips at all** — the advert rule turning a blind count
+into a silent hole, which is the worst failure this page has.
+
+So the rule asks first whether the count can see anything. An advert is a couple of minutes
+in ten; when **`AD_BLIND` of the seconds within `BLIND_WIN` either side are bare**, that is
+not a run of commercials, it is a field the count cannot read, and nothing there is called
+an advert — nor set aside by the head count, whose median is taken from the clips it *can*
+see. Sight does not come back all at once either (as the light rose the count crept 0, 4,
+11, 45 over ten minutes), so a blind stretch is dilated `BLIND_WIN` further each way.
+
+**`AD_BLIND` is 0.5, and it was 0.4 when this was written.** 0.4 is too tight: Puyallup's
+pregame — where there genuinely is no field full of players, so the count is *right* —
+peaks at **0.42**, and at 0.4 its first 7.7 minutes were wrongly called blind. Measured
+over both films still on the machine, **0.45 and above leaves them completely untouched, 0
+blind seconds**, while a genuinely blind stretch reads ~1.0. 0.5 sits in that gap. Err
+*low* rather than high if it ever moves again: too low costs some junk, too high costs a
+quarter of a game.
+
+**Tested without film, which is the part worth keeping.** `detect()` reads nothing but the
+four sample arrays, so the cases can be built by hand — `research/test-blind-count.js` makes
+three and needs no video at all: a synthetic film with `men` 0 throughout (**all 9 plays
+kept**, the `MEN_MIN` guard holding as it must), a daylight film blind for its first 20
+minutes (**all 67 plays kept, 34 of 34 inside the blind stretch**), and a night film with
+two real adverts (**60 plays kept, 0 clips inside either advert**). The old film's scan and
+the synthetic WebMs were lost with a scratchpad clear; built-by-hand scans survive that and
+run in a second. Prefer them for anything that only touches `detect()`.
+
+**The Pierce vs Gridley scan is not on this machine**, so the fix is verified on its target
+only by construction and by the hand-built daylight case, not against the film that found
+it. If that film comes back, check it first.
+
 **`c.s` is clamped to `f - PRE`: a clip may never open after its own action has started.**
 Clip #21 began at 17:47 with its foot at 17:35 — twelve seconds of the play already gone —
 because the clip before it ran to 17:47 and the lead-in pass clamps to the clip before.
